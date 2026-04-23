@@ -1,0 +1,19 @@
+{
+  "name": "table-friendly",
+  "version": "2.0.0",
+  "description": "",
+  "main": "background.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node tests/adapters.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "jsdom": "^29.0.2"
+  }
+}

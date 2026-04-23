@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Table Friendly",
+  "version": "2.0.0",
+  "description": "识别网页表格列，支持选择展示列，悬浮面板平铺查看行数据",
+  "permissions": ["activeTab", "storage", "clipboardRead", "tabs", "webNavigation"],
+  "action": {
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "96": "icons/icon96.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "content/utils.js",
+        "content/adapters/base.js",
+        "content/adapters/google.js",
+        "content/adapters/feishu.js",
+        "content/adapters/generic.js",
+        "content/adapters/html.js",
+        "content/state.js",
+        "content/panel.js",
+        "content/main.js"
+      ],
+      "css": ["style.css"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "icons": {
+    "48": "icons/icon48.png",
+    "96": "icons/icon96.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

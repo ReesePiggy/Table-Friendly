@@ -1,0 +1,430 @@
+/**
+ * Table Friendly - Styles
+ */
+
+:root {
+  --tf-bg: #ffffff;
+  --tf-border: #d0d7de;
+  --tf-header-bg: #f6f8fa;
+  --tf-accent: #0969da;
+  --tf-accent-light: #dbeafe;
+  --tf-text: #1f2328;
+  --tf-text-muted: #656d76;
+  --tf-row-hover: #f6f8fa;
+  --tf-col-inactive: #e0e0e0;
+  --tf-shadow: 0 8px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
+  --tf-radius: 10px;
+  --tf-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tf-bg: #161b22;
+    --tf-border: #30363d;
+    --tf-header-bg: #21262d;
+    --tf-accent: #58a6ff;
+    --tf-accent-light: #1f3353;
+    --tf-text: #e6edf3;
+    --tf-text-muted: #7d8590;
+    --tf-row-hover: #21262d;
+    --tf-col-inactive: #3a3a4a;
+    --tf-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* ─── Floating Panel ────────────────────────────────────────────────────── */
+
+#tf-panel {
+  position: absolute;
+  z-index: 2147483640;
+  width: 420px;
+  height: 360px;
+  background: var(--tf-bg);
+  border: 1px solid var(--tf-border);
+  border-radius: var(--tf-radius);
+  box-shadow: var(--tf-shadow);
+  font-family: var(--tf-font);
+  font-size: 13px;
+  color: var(--tf-text);
+  overflow: hidden;
+
+  /* Hidden by default */
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+
+  /* Keep within viewport */
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 20px);
+  word-break: break-word;
+  display: flex;
+  flex-direction: column;
+}
+
+#tf-panel.tf-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+#tf-panel.tf-pinned {
+  position: fixed;
+}
+
+/* ─── Panel Header ──────────────────────────────────────────────────────── */
+
+.tf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--tf-header-bg);
+  border-bottom: 1px solid var(--tf-border);
+  gap: 8px;
+}
+
+.tf-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tf-text);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* ─── Buttons ──────────────────────────────────────────────────────────── */
+
+.tf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--tf-border);
+  border-radius: 6px;
+  background: var(--tf-bg);
+  color: var(--tf-text-muted);
+  font-family: var(--tf-font);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 3px 8px;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+  white-space: nowrap;
+}
+
+.tf-btn:hover {
+  background: var(--tf-accent-light);
+  color: var(--tf-accent);
+  border-color: var(--tf-accent);
+}
+
+.tf-btn-sm {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.tf-btn-pin-active {
+  background: var(--tf-accent);
+  border-color: var(--tf-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.tf-btn-pin-active:hover {
+  background: var(--tf-accent);
+  color: #fff;
+  border-color: var(--tf-accent);
+}
+
+.tf-btn-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 14px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--tf-text-muted);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.tf-btn-close:hover {
+  background: #fee2e2;
+  color: #dc2626;
+  border-color: transparent;
+}
+
+/* ─── Column Bar ───────────────────────────────────────────────────────── */
+
+.tf-column-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--tf-bg);
+  border-bottom: 1px solid var(--tf-border);
+}
+
+.tf-col-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--tf-border);
+  background: var(--tf-bg);
+  color: var(--tf-text-muted);
+  font-family: var(--tf-font);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.1s;
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-col-btn:hover {
+  border-color: var(--tf-accent);
+  color: var(--tf-accent);
+}
+
+.tf-col-btn.tf-col-active {
+  background: var(--tf-accent);
+  border-color: var(--tf-accent);
+  color: #fff;
+  font-weight: 500;
+}
+
+/* ─── Column Picker Dropdown ────────────────────────────────────────────── */
+
+.tf-col-picker {
+  border-bottom: 1px solid var(--tf-border);
+  padding: 6px 10px;
+  max-height: 180px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tf-border) transparent;
+}
+
+.tf-col-picker::-webkit-scrollbar { width: 4px; }
+.tf-col-picker::-webkit-scrollbar-thumb { background: var(--tf-border); border-radius: 4px; }
+
+.tf-col-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--tf-text-muted);
+  user-select: none;
+  transition: background 0.1s;
+}
+
+.tf-col-picker-item:hover {
+  background: var(--tf-row-hover);
+}
+
+.tf-col-picker-item.active {
+  color: var(--tf-accent);
+  font-weight: 500;
+}
+
+.tf-col-picker-item input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--tf-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tf-col-picker-empty {
+  font-size: 11px;
+  color: var(--tf-text-muted);
+  padding: 4px 6px;
+  font-style: italic;
+}
+
+/* ─── Panel Body ────────────────────────────────────────────────────────── */
+
+.tf-body {
+  flex: 1;
+  min-height: 80px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tf-border) transparent;
+}
+
+.tf-body::-webkit-scrollbar {
+  width: 5px;
+}
+.tf-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tf-body::-webkit-scrollbar-thumb {
+  background: var(--tf-border);
+  border-radius: 10px;
+}
+
+/* ─── Data Rows ─────────────────────────────────────────────────────────── */
+
+.tf-row {
+  border-bottom: 1px solid var(--tf-border);
+  padding: 10px 12px 11px;
+}
+
+.tf-row:last-child {
+  border-bottom: none;
+}
+
+.tf-row:nth-child(even) {
+  background: var(--tf-row-hover);
+}
+
+.tf-label {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tf-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-value {
+  padding: 0;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--tf-text);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.tf-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tf-value.tf-value-long {
+  max-height: 240px;
+}
+
+/* 隐藏列按钮 */
+.tf-hide-col {
+  width: 22px;
+  height: 22px;
+  margin-right: 0;
+  border: none;
+  background: transparent;
+  color: var(--tf-text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.35;
+  transition: opacity 0.1s, background 0.1s, color 0.1s;
+}
+
+.tf-row:hover .tf-hide-col {
+  opacity: 1;
+}
+
+.tf-hide-col:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* ─── Footer ────────────────────────────────────────────────────────────── */
+
+.tf-footer {
+  padding: 5px 12px;
+  background: var(--tf-header-bg);
+  border-top: 1px solid var(--tf-border);
+}
+
+/* ─── Active Row Highlight ────────────────────────────────────────────── */
+
+table.tf-processed tr.tf-row-active > td,
+table.tf-processed tr.tf-row-active > th {
+  background: var(--tf-accent-light) !important;
+  outline: 1px solid var(--tf-accent);
+  outline-offset: -1px;
+}
+
+/* ─── Empty / Hint ──────────────────────────────────────────────────────── */
+
+.tf-empty {
+  color: var(--tf-text-muted);
+  font-style: italic;
+  font-size: 12px;
+}
+
+.tf-hint {
+  font-size: 10px;
+  color: var(--tf-text-muted);
+  opacity: 0.7;
+}
+
+.tf-resize-zone {
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+}
+.tf-resize-zone-n,
+.tf-resize-zone-s {
+  left: 10px;
+  right: 10px;
+  height: 8px;
+}
+.tf-resize-zone-n { top: -4px; cursor: ns-resize; }
+.tf-resize-zone-s { bottom: -4px; cursor: ns-resize; }
+.tf-resize-zone-e,
+.tf-resize-zone-w {
+  top: 10px;
+  bottom: 10px;
+  width: 8px;
+}
+.tf-resize-zone-e { right: -4px; cursor: ew-resize; }
+.tf-resize-zone-w { left: -4px; cursor: ew-resize; }
+.tf-resize-zone-ne,
+.tf-resize-zone-se,
+.tf-resize-zone-sw,
+.tf-resize-zone-nw {
+  width: 14px;
+  height: 14px;
+}
+.tf-resize-zone-ne { top: -4px; right: -4px; cursor: nesw-resize; }
+.tf-resize-zone-se { right: -4px; bottom: -4px; cursor: nwse-resize; }
+.tf-resize-zone-sw { left: -4px; bottom: -4px; cursor: nesw-resize; }
+.tf-resize-zone-nw { left: -4px; top: -4px; cursor: nwse-resize; }
+
+/* ─── Scrollbar for panel overall ───────────────────────────────────────── */
+
+#tf-panel::-webkit-scrollbar {
+  width: 5px;
+}
+#tf-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+#tf-panel::-webkit-scrollbar-thumb {
+  background: var(--tf-border);
+  border-radius: 10px;
+}

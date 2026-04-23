@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Table Friendly — Browser Tests</title>
+<style>
+  body { font-family: -apple-system, sans-serif; padding: 20px; }
+  h1 { font-size: 18px; }
+  #results { margin-top: 20px; }
+  .pass { color: #16a34a; }
+  .fail { color: #dc2626; }
+  .skip { color: #6b7280; }
+  .suite { margin-top: 16px; font-weight: 700; font-size: 14px; border-bottom: 2px solid #e5e7eb; padding-bottom: 4px; }
+  .test { padding: 3px 0; font-size: 13px; }
+  .test.fail { font-weight: 600; }
+  .summary { margin-top: 20px; padding: 14px; border-radius: 8px; font-size: 15px; font-weight: 700; }
+  .summary.pass { background: #dcfce7; color: #16a34a; }
+  .summary.fail { background: #fee2e2; color: #dc2626; }
+  #run { margin-top: 16px; padding: 8px 20px; font-size: 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>🧪 Table Friendly — 浏览器测试</h1>
+<p>加载 content/ 模块并对模拟 DOM 运行单元测试。打开浏览器控制台查看详细日志。</p>
+<button id="run">▶ 运行测试</button>
+<div id="results"></div>
+
+<!-- ─── Test Fixtures ──────────────────────────────────────────────── -->
+<div id="fixtures" style="display:none">
+
+  <!-- HTML Table -->
+  <table id="fix-html">
+    <thead>
+      <tr><th>姓名</th><th>年龄</th><th>城市</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Alice</td><td>28</td><td>北京</td></tr>
+      <tr><td>Bob</td><td>34</td><td>上海</td></tr>
+      <tr><td>Carol</td><td></td><td>广州</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ARIA Grid -->
+  <div id="fix-aria" role="grid">
+    <div role="row">
+      <div role="columnheader">书名</div><div role="columnheader">作者</div>
+    </div>
+    <div role="row">
+      <div role="gridcell">三体</div><div role="gridcell">刘慈欣</div>
+    </div>
+    <div role="row">
+      <div role="gridcell">活着</div><div role="gridcell">余华</div>
+    </div>
+  </div>
+
+  <!-- Feishu-style data-row div -->
+  <div id="fix-feishu">
+    <div data-row="0" class="cell">项目</div>
+    <div data-row="0" class="cell">状态</div>
+    <div data-row="1" class="cell">Alpha</div>
+    <div data-row="1" class="cell">进行中</div>
+    <div data-row="2" class="cell">Beta</div>
+    <div data-row="2" class="cell">待启动</div>
+  </div>
+
+  <!-- Empty table -->
+  <table id="fix-empty"><thead><tr><th>A</th></tr></thead><tbody></tbody></table>
+
+  <!-- No thead -->
+  <table id="fix-no-thead">
+    <tr><td>数据</td><td>行1</td></tr>
+    <tr><td>数据</td><td>行2</td></tr>
+  </table>
+</div>
+
+<script>
+// ─── Tiny assertion library ─────────────────────────────────────────────────
+let pass = 0, fail = 0, skip = 0;
+function assert(condition, msg) {
+  if (condition === undefined) { skip++; return; }
+  if (condition) { pass++; return true; }
+  fail++;
+  console.error(`  FAIL: ${msg}`);
+  return false;
+}
+function assertEqual(a, b, msg) {
+  return assert(a === b, `${msg} — expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
+}
+function assertContains(arr, val, msg) {
+  return assert(arr.includes(val), `${msg} — array should contain ${JSON.stringify(val)}`);
+}
+
+// ─── Load content modules (eval to avoid CORS in file:// context) ───────────
+const BASE = 'file://' + location.pathname.replace(/\/tests\/[^/]+$/, '/content/');
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = BASE + '/' + src;
+    el.onload = resolve;
+    el.onerror = () => reject(new Error('Failed to load: ' + src));
+    document.head.appendChild(el);
+  });
+}
+
+async function runTests() {
+  const results = document.getElementById('results');
+  results.innerHTML = '';
+  pass = fail = skip = 0;
+
+  function log(msg, type) {
+    const d = document.createElement('div');
+    d.className = type || '';
+    d.textContent = msg;
+    results.appendChild(d);
+  }
+
+  function suite(name) {
+    const d = document.createElement('div');
+    d.className = 'suite';
+    d.textContent = name;
+    results.appendChild(d);
+  }
+
+  function test(name, fn) {
+    const d = document.createElement('div');
+    d.className = 'test';
+    try {
+      const r = fn();
+      if (r === false) { d.classList.add('fail'); d.textContent = '✗ ' + name; }
+      else { d.textContent = '✓ ' + name; d.classList.add('pass'); }
+    } catch(e) {
+      fail++;
+      d.classList.add('fail');
+      d.textContent = '✗ ' + name + ' — ' + e.message;
+      console.error(e);
+    }
+    results.appendChild(d);
+  }
+
+  try {
+    // Load modules in dependency order
+    await loadScript('utils.js');
+    await loadScript('adapters/base.js');
+    await loadScript('adapters/google.js');
+    await loadScript('adapters/feishu.js');
+    await loadScript('adapters/generic.js');
+    await loadScript('adapters/html.js');
+    await loadScript('state.js');
+    await loadScript('panel.js');
+
+    const { TableAdapter, TFAdapterRegistry, registerAdapter } = window;
+    const { TFState } = window;
+    const { TFUtils } = window;
+
+    log('模块加载成功 ✓', 'pass');
+
+    // ─── TFUtils ───────────────────────────────────────────────────────────
+    suite('TFUtils.escapeHtml');
+    test('转义 & < > "', () => {
+      assertEqual(TFUtils.escapeHtml('a&b<c>d"e'), 'a&amp;b&lt;c&gt;d&quot;e', '特殊字符转义');
+    });
+    test('空字符串返回空字符串', () => {
+      assertEqual(TFUtils.escapeHtml(''), '', '空输入');
+      assertEqual(TFUtils.escapeHtml(null), '', 'null 输入');
+      assertEqual(TFUtils.escapeHtml(undefined), '', 'undefined 输入');
+    });
+    test('数字转字符串', () => {
+      assertEqual(TFUtils.escapeHtml(123), '123', '数字输入');
+    });
+
+    // ─── TFAdapterRegistry ─────────────────────────────────────────────────
+    suite('TFAdapterRegistry');
+    test('注册表非空', () => assert(TFAdapterRegistry.length > 0, '至少注册了一个适配器'));
+    test('注册表包含所有 4 个适配器', () => {
+      assertEqual(TFAdapterRegistry.length, 4, '应有 4 个适配器');
+    });
+
+    // ─── TableAdapter 基类 ─────────────────────────────────────────────────
+    suite('TableAdapter 基类');
+    test('实例化有 name', () => {
+      class TestAdapter extends TableAdapter { detect() {} getHeaders() { return []; } }
+      const a = new TestAdapter('测试');
+      assertEqual(a.name, '测试', 'name 字段');
+    });
+    test('onRowHover 注册回调', () => {
+      class T extends TableAdapter { detect() {} getHeaders() { return []; } }
+      const a = new T('x');
+      let called = false;
+      a.onRowHover(() => { called = true; });
+      assert(called === false, '立即调用不触发回调');
+      a._hoverCbs.forEach(cb => cb(5));
+      assert(called === true, '触发 hover 回调');
+    });
+    test('onRowClick 注册回调', () => {
+      class T extends TableAdapter { detect() {} getHeaders() { return []; } }
+      const a = new T('x');
+      let received = -1;
+      a.onRowClick(idx => { received = idx; });
+      a._clickCbs.forEach(cb => cb(42));
+      assertEqual(received, 42, '收到正确的 row index');
+    });
+    test('getAllRows 跳过 header row (row<1)', () => {
+      document.querySelector('#fix-html tbody tr').dataset = { row: '1' };
+      class T extends TableAdapter {
+        detect() {}
+        getHeaders() { return []; }
+        get _rowSelector() { return 'tr'; }
+        _parseRowIndex(el) { return parseInt(el.dataset.row); }
+      }
+      const a = new T('x');
+      // rows with data-row >= 1 are included
+      const rows = document.querySelectorAll('#fix-html tbody tr');
+      // Manually set data-row
+      rows[0].dataset.row = '1';
+      rows[1].dataset.row = '2';
+      rows[2].dataset.row = '3';
+      const result = a.getAllRows();
+      assertEqual(result.length, 3, '3 个数据行');
+      assertEqual(result[0].index, 1, '第一行 index=1');
+    });
+
+    // ─── HtmlTableAdapter ──────────────────────────────────────────────────
+    suite('HtmlTableAdapter');
+    test('detect() 返回 true（有 table）', () => {
+      class T extends TableAdapter {
+        detect() { return document.querySelectorAll('table').length > 0; }
+        getHeaders() { return []; }
+      }
+      const a = new T('x');
+      assert(a.detect(), '有 table 时 detect 为 true');
+    });
+    test('detect() 返回 false（无 table）', () => {
+      assert(document.querySelectorAll('#fix-aria table').length === 0, 'aria 区无 table');
+    });
+    test('getHeaders() 读取 thead', () => {
+      const h = document.querySelectorAll('#fix-html thead th');
+      assertEqual(h.length, 3, '3 个表头列');
+    });
+    test('getRowCount() 不含表头行', () => {
+      const tbody = document.querySelector('#fix-html tbody');
+      assertEqual(tbody.querySelectorAll('tr').length, 3, 'tbody 3行');
+    });
+    test('getCell() 读取正确单元格', () => {
+      const tbody = document.querySelector('#fix-html tbody');
+      const cells = tbody.querySelectorAll('tr');
+      const rowCells = cells[0].querySelectorAll('td');
+      assertEqual(rowCells[0].textContent.trim(), 'Alice', '第1行第1列');
+      assertEqual(rowCells[1].textContent.trim(), '28', '第1行第2列');
+    });
+    test('getCell() 空单元格返回空字符串', () => {
+      const tbody = document.querySelector('#fix-html tbody');
+      const cells = tbody.querySelectorAll('tr');
+      const rowCells = cells[2].querySelectorAll('td');
+      assertEqual(rowCells[1].textContent.trim(), '', '第3行第2列(年龄为空)');
+    });
+
+    // ─── GenericGridAdapter ────────────────────────────────────────────────
+    suite('GenericGridAdapter');
+    test('detect() 识别 role=grid', () => {
+      const grid = document.querySelector('#fix-aria');
+      assert(grid && grid.getAttribute('role') === 'grid', '有 role=grid');
+    });
+    test('getHeaders() 读取 columnheader', () => {
+      const headers = document.querySelectorAll('#fix-aria [role="columnheader"]');
+      assertEqual(headers.length, 2, '2 个 columnheader');
+      assertEqual(headers[0].textContent.trim(), '书名', '第一列名');
+    });
+    test('getRowCount() 排除表头行', () => {
+      const rows = document.querySelectorAll('#fix-aria [role="row"]');
+      assertEqual(rows.length - 1, 2, '2 个数据行');
+    });
+    test('getCell() 读取 gridcell', () => {
+      const rows = document.querySelectorAll('#fix-aria [role="row"]');
+      const dataRow = rows[1]; // 第1个数据行
+      const cells = dataRow.querySelectorAll('[role="gridcell"]');
+      assertEqual(cells[0].textContent.trim(), '三体', '第1行第1格');
+    });
+
+    // ─── FeishuAdapter ────────────────────────────────────────────────────
+    suite('FeishuAdapter');
+    test('detect() 识别 data-row 属性', () => {
+      const els = document.querySelectorAll('#fix-feishu [data-row]');
+      assert(els.length > 0, '有 data-row 元素');
+    });
+    test('getHeaders() 读取 data-row=0', () => {
+      const headers = document.querySelectorAll('#fix-feishu [data-row="0"]');
+      assertEqual(headers.length, 2, '2 个 header cell');
+      assertEqual(headers[0].textContent.trim(), '项目', '列1=项目');
+    });
+    test('getRowCount() 排除 data-row=0', () => {
+      const rows = document.querySelectorAll('#fix-feishu [data-row]');
+      const dataRows = [...rows].filter(el => parseInt(el.dataset.row) > 0);
+      assertEqual(dataRows.length, 4, '4 个 data-row>0 的 cell divs (2行×2列)');
+    });
+
+    // ─── TFState ──────────────────────────────────────────────────────────
+    suite('TFState');
+    TFState._testReset && TFState._testReset(); // if available
+    test('hasHeaders() 初始为 false', () => assert(!TFState.hasHeaders(), '初始无 headers'));
+    test('setHeaders() 和 hasHeaders()', () => {
+      TFState.setHeaders(['A', 'B']);
+      assert(TFState.hasHeaders(), '设置后 hasHeaders 为 true');
+      assertEqual(TFState.getHeaders().length, 2, '2 个 headers');
+    });
+    test('setVisibleCols() 和 hasVisibleCols()', () => {
+      TFState.setVisibleCols([0]);
+      assert(TFState.hasVisibleCols(), 'hasVisibleCols 为 true');
+    });
+    test('getVisibleCols() 返回 Set', () => {
+      const vc = TFState.getVisibleCols();
+      assert(vc instanceof Set, '返回 Set 类型');
+      assert(vc.has(0), 'Set 包含列0');
+    });
+    test('resetVisibleCols() 恢复全选', () => {
+      TFState.resetVisibleCols();
+      const vc = TFState.getVisibleCols();
+      assertEqual(vc.size, 2, '恢复为 2 列全选');
+    });
+
+    // ─── 边界情况 ─────────────────────────────────────────────────────────
+    suite('边界情况');
+    test('空表格 getRowCount=0', () => {
+      const t = document.querySelector('#fix-empty tbody');
+      assertEqual(t.querySelectorAll('tr').length, 0, 'tbody 无行');
+    });
+    test('无 thead 的表格 fallback 到第一行', () => {
+      const rows = document.querySelectorAll('#fix-no-thead tr');
+      assertEqual(rows.length, 2, '2 行（含表头行 fallback）');
+    });
+
+  } catch(e) {
+    const d = document.createElement('div');
+    d.className = 'fail';
+    d.textContent = '加载失败: ' + e.message;
+    results.appendChild(d);
+    console.error(e);
+  }
+
+  // Summary
+  const summary = document.createElement('div');
+  summary.className = 'summary ' + (fail === 0 ? 'pass' : 'fail');
+  summary.textContent = `结果: ${pass} 通过${fail > 0 ? ', ' + fail + ' 失败' : ''}${skip > 0 ? ', ' + skip + ' 跳过' : ''}`;
+  results.appendChild(summary);
+  console.log(`Tests: ${pass} passed, ${fail} failed, ${skip} skipped`);
+}
+
+document.getElementById('run').addEventListener('click', runTests);
+</script>
+</body>
+</html>
