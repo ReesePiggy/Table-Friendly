@@ -25,6 +25,9 @@
     fieldTitle: document.getElementById('field-title'),
     langSelect: document.getElementById('lang-select'),
     pasteSection: document.querySelector('.paste-section'),
+    pasteInput: document.getElementById('paste-input'),
+    modeHeaderBtn: document.getElementById('mode-header'),
+    modeDataBtn: document.getElementById('mode-data'),
   };
 
   const state = {
@@ -49,8 +52,8 @@
       inputHint: 'Auto',
       modeHeader: 'Paste Headers',
       modeData: 'Paste Data',
-      modeHintHeader: 'Auto mode',
-      modeHintData: 'Auto mode',
+      modeHintHeader: 'Fallback mode: paste one header row.',
+      modeHintData: 'Fallback mode: paste one data row.',
       placeholderHeader: '',
       placeholderData: '',
       fieldTitle: 'Record Details',
@@ -88,8 +91,8 @@
       inputHint: '自动',
       modeHeader: '粘贴表头',
       modeData: '粘贴数据',
-      modeHintHeader: '自动模式',
-      modeHintData: '自动模式',
+      modeHintHeader: '兜底模式：粘贴一行表头。',
+      modeHintData: '兜底模式：粘贴一行数据。',
       placeholderHeader: '',
       placeholderData: '',
       fieldTitle: '记录详情',
@@ -211,6 +214,17 @@
       };
       return map[value] || value;
     },
+    parseRows(rawText) {
+      const text = String(rawText || '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/\u00a0/g, ' ')
+        .trim();
+      if (!text) return [];
+      return text
+        .split('\n')
+        .map((line) => line.split('\t').map((cell) => String(cell || '').trim()))
+        .filter((row) => row.some((cell) => cell !== ''));
+    },
   };
 
   const view = {
@@ -229,12 +243,15 @@
       }
     },
     updateModeUI() {
-      state.pasteMode = 'data';
-      if (UI.pasteSection) UI.pasteSection.style.display = 'none';
+      if (UI.pasteSection) UI.pasteSection.style.display = '';
+      const isHeaderMode = state.pasteMode === 'header';
+      if (UI.modeHeaderBtn) UI.modeHeaderBtn.classList.toggle('active', isHeaderMode);
+      if (UI.modeDataBtn) UI.modeDataBtn.classList.toggle('active', !isHeaderMode);
       UI.langSelect.value = state.lang;
       if (UI.modeHint) {
-        UI.modeHint.textContent = helpers.t('modeHintData');
+        UI.modeHint.textContent = isHeaderMode ? helpers.t('modeHintHeader') : helpers.t('modeHintData');
       }
+      if (UI.pasteInput) UI.pasteInput.value = '';
     },
     updateOnboarding() {
       if (!UI.onboarding) return;
@@ -366,6 +383,37 @@
   };
 
   const actions = {
+    setPasteMode(mode) {
+      state.pasteMode = mode === 'header' ? 'header' : 'data';
+      storage.savePasteMode(state.pasteMode);
+      view.updateModeUI();
+      view.renderCurrentView();
+    },
+    applyPastedText(rawText) {
+      const rows = helpers.parseRows(rawText);
+      if (!rows.length) return;
+      const firstRow = rows[0] || [];
+      if (!firstRow.length) return;
+
+      if (state.pasteMode === 'header') {
+        state.headers = firstRow.map((cell, i) => cell || helpers.defaultColumnName(i));
+        helpers.selectAll();
+        if (rows[1] && rows[1].length) {
+          state.lastDataRow = rows[1].slice();
+        }
+      } else {
+        if (!state.headers.length) {
+          state.headers = firstRow.map((_, i) => helpers.defaultColumnName(i));
+          helpers.selectAll();
+        }
+        state.lastDataRow = firstRow.slice();
+      }
+
+      storage.saveCore();
+      view.renderCurrentView();
+      view.showApplyStatus(helpers.t('applyOk'), 'success');
+      if (UI.pasteInput) UI.pasteInput.value = '';
+    },
     scoreFrameProbe(probe) {
       if (!probe?.ok) return -1;
       const url = String(probe.url || '');
@@ -596,6 +644,35 @@
       actions.applyActiveRowSnapshot(row);
       return true;
     },
+    async syncFromPageColumns() {
+      const fromPage = await actions.fetchColumnsFromContent();
+      if (!fromPage?.headers?.length) return false;
+      const nextHeaders = fromPage.headers.slice();
+      const nextAdapter = fromPage.name || state.adapterName;
+      const nextTableKey = fromPage.tableKey || state.tableKey;
+      const nextVisible = Array.isArray(fromPage.visibleCols) && fromPage.visibleCols.length > 0
+        ? new Set(fromPage.visibleCols)
+        : new Set(nextHeaders.map((_, i) => i));
+
+      const headersChanged = JSON.stringify(state.headers) !== JSON.stringify(nextHeaders);
+      const adapterChanged = state.adapterName !== nextAdapter;
+      const tableChanged = state.tableKey !== nextTableKey;
+      const visibleChanged = JSON.stringify(Array.from(state.workingVisible)) !== JSON.stringify(Array.from(nextVisible));
+      if (!headersChanged && !adapterChanged && !tableChanged && !visibleChanged) return false;
+
+      state.headers = nextHeaders;
+      state.adapterName = nextAdapter;
+      state.tableKey = nextTableKey;
+      state.workingVisible = nextVisible;
+      storage.saveCore();
+      view.renderCurrentView();
+      return true;
+    },
+    async syncFromContentState() {
+      const rowChanged = await actions.syncFromSelectedRow();
+      if (rowChanged) return true;
+      return actions.syncFromPageColumns();
+    },
     async setLanguage(lang) {
       state.lang = I18N[lang] ? lang : 'en';
       storage.saveLang(state.lang);
@@ -669,7 +746,7 @@
       state.boundFrameId = typeof result.tf_boundFrameId === 'number' ? result.tf_boundFrameId : null;
       state.lastDataRow = result.tf_lastRow || [];
       state.lastSyncedRowKey = '';
-      state.pasteMode = 'data';
+      state.pasteMode = result.tf_pasteMode === 'header' ? 'header' : 'data';
       state.lang = I18N[result.tf_lang] ? result.tf_lang : 'en';
       state.onboardingDismissed = !!result.tf_onboarding_dismissed;
       view.updateStaticText();
@@ -689,11 +766,11 @@
       } else if (!state.adapterName) {
         view.showApplyStatus(helpers.t('applyUnavailable'), 'error');
       }
-      await actions.syncFromSelectedRow();
+      await actions.syncFromContentState();
       storage.saveCore();
       if (state.isPanel) {
         setInterval(() => {
-          void actions.syncFromSelectedRow();
+          void actions.syncFromContentState();
         }, 1200);
       }
     } catch (e) {
@@ -731,6 +808,25 @@
       e.preventDefault();
       void actions.resetConfig();
     });
+
+    if (UI.modeHeaderBtn) {
+      UI.modeHeaderBtn.addEventListener('click', () => {
+        actions.setPasteMode('header');
+      });
+    }
+    if (UI.modeDataBtn) {
+      UI.modeDataBtn.addEventListener('click', () => {
+        actions.setPasteMode('data');
+      });
+    }
+    if (UI.pasteInput) {
+      UI.pasteInput.addEventListener('paste', (e) => {
+        const pastedText = e.clipboardData?.getData('text/plain') || '';
+        if (!pastedText.trim()) return;
+        e.preventDefault();
+        actions.applyPastedText(pastedText);
+      });
+    }
   }
 
   // ─── Utility ──────────────────────────────────────────────────────────────
